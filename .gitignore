@@ -1,0 +1,12 @@
+node_modules
+dist
+.wrangler
+.dev.vars
+*.log
+
+# Made at build time from the private schedule, never commit
+src/data/today.json
+src/data/archive.json
+
+# The private repo is cloned here
+data/

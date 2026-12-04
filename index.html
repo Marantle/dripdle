@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dripdle</title>
+<meta name="description" content="A daily pipe puzzle. Turn the pipes and get the water from the tank to the drain without a leak.">
+<meta name="theme-color" content="#160911">
+</head>
+<body>
+<main class="game">
+  <header class="hud">
+    <span class="brand">Dripdle</span>
+    <dl class="stats">
+      <div><dt id="level-name">Level</dt><dd><span id="level">1</span><small id="tag" hidden></small></dd></div>
+      <div><dt>Moves</dt><dd><span id="moves">0</span><small> / par <span id="par">0</span></small></dd></div>
+      <div><dt>Time</dt><dd id="time">0:00</dd></div>
+    </dl>
+    <nav class="tools">
+      <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+      <button id="hint">Hint</button>
+      <button id="solve">Solve</button>
+      <button id="restart">Restart</button>
+      <button id="menu" title="Menu (Esc)">Menu</button>
+    </nav>
+  </header>
+
+  <div class="stage" id="stage">
+    <canvas id="board" tabindex="0" aria-label="Pipe board. Use the arrow keys to pick a pipe and Enter to turn it."></canvas>
+  </div>
+  <p class="msg" id="msg" aria-live="polite"></p>
+
+  <section class="screen" id="title" hidden>
+    <div class="card">
+      <h1>Dripdle</h1>
+      <p class="lede">Turn the pipes. Get the water from the tank to the drain, and do not let a drop leak.</p>
+      <button class="daily" id="daily">Daily puzzle</button>
+      <p class="streak" id="streak"></p>
+      <h2 id="past-head">Past boards</h2>
+      <div class="levels" id="past"></div>
+      <h2>Practice</h2>
+      <button class="big" id="play">Play</button>
+      <div class="levels" id="levels"></div>
+      <details>
+        <summary>How to play</summary>
+        <p>Click a pipe to turn it clockwise. Right-click turns it back. On a keyboard, use the arrow keys and Enter.</p>
+        <p>The water flows from the tank at the top. It must reach the drain at the bottom, and every open end on the wet path must join another pipe. Water sprays out of an open end.</p>
+        <p>A T-piece on the path has a third end, so the path must split and join again to close it. You do not need every pipe.</p>
+        <p>Every player gets the same daily board, and it has one solution. A new one comes every day at 01:00 UTC. About one day in fourteen is a vault day, with a dense board full of loops.</p>
+        <p>Finish at or under par for three stars. A hint fixes one pipe, but then the most you can get is two stars, and your result stays out of the daily graph.</p>
+      </details>
+      <button class="quiet" id="sound" aria-pressed="true">Sound on</button>
+    </div>
+  </section>
+
+  <section class="screen" id="win" hidden>
+    <div class="card small">
+      <h2 id="win-title">Level cleared</h2>
+      <div class="win-stars" id="win-stars"></div>
+      <dl class="result">
+        <div><dt>Moves</dt><dd id="win-moves"></dd></div>
+        <div><dt>Time</dt><dd id="win-time"></dd></div>
+      </dl>
+      <p class="note" id="win-note"></p>
+      <div class="chart" id="chart" hidden></div>
+      <button class="big" id="share" hidden>Copy result</button>
+      <button class="big" id="next">Next level</button>
+      <div class="pair">
+        <button id="replay">Replay</button>
+        <button id="win-menu">Menu</button>
+      </div>
+      <button class="quiet" id="win-close">Look at the board</button>
+    </div>
+  </section>
+</main>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
