@@ -9,4 +9,4 @@ src/data/today.json
 src/data/archive.json
 
 # The private repo is cloned here
-data/
+/data/
