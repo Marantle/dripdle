@@ -7,7 +7,7 @@ import * as Water from "./water.ts";
 import * as Board from "./board.ts";
 import * as Sound from "./sound.ts";
 import * as Stats from "./stats.ts";
-import { decode, label, numberOf, streak } from "./daily.ts";
+import { dateOf, decode, label, numberOf, streak } from "./daily.ts";
 import { archive, today } from "./data/index.ts";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#board")!;
@@ -131,6 +131,8 @@ const angleOf = (i: number, t: number) => {
 function start(m: Mode, fresh = false) {
   stopTimer();
   mode = m;
+  // Past boards get their own address, so a link opens that board.
+  history.replaceState(null, "", m.slot === "past" ? `/${numberOf(m.date)}` : "/");
   p = boardFor(m);
   const saved = save.cur[m.slot];
   const r = !fresh && saved?.id === m.id && saved.turns.length === p.base.length ? saved : null;
@@ -371,7 +373,7 @@ function shareText() {
   if (mode.slot === "level") return "";
   const tag = p.vault ? " (vault day)" : "";
   const help = hints ? `, ${hints} ${hints === 1 ? "hint" : "hints"}` : "";
-  return `Dripdle #${numberOf(mode.date)}${tag}\n${moves} moves, par ${par}, ${fmt(secs)}${help}\n${location.origin}`;
+  return `Dripdle #${numberOf(mode.date)}${tag}\n${moves} moves, par ${par}, ${fmt(secs)}${help}\n${location.origin}/${numberOf(mode.date)}`;
 }
 
 function untilNext() {
@@ -496,5 +498,17 @@ new ResizeObserver(() => {
 }).observe(stage);
 
 setMuted(save.muted);
-start(today ? dayMode(today.date) : levelMode(save.unlocked));
-showTitle();
+// dripdle.app/12 opens board #12, today's or a past one. Future boards
+// are not in the build, so their numbers fall back to the title screen.
+function linkedDate() {
+  const n = Number(/^[/](\d+)[/]?$/.exec(location.pathname)?.[1]);
+  const date = n ? dateOf(n) : "";
+  return date && (date === today?.date || archive[date]) ? date : null;
+}
+
+const linked = linkedDate();
+if (linked) start(dayMode(linked));
+else {
+  start(today ? dayMode(today.date) : levelMode(save.unlocked));
+  showTitle();
+}

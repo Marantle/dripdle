@@ -32,6 +32,8 @@ export const addDays = (date: string, days: number) => {
 
 export const todayUtc = () => new Date().toISOString().slice(0, 10);
 
+export const dateOf = (n: number) => addDays(EPOCH, n - 1);
+
 export const numberOf = (date: string) =>
   Math.round((Date.parse(date) - Date.parse(EPOCH)) / 86400000) + 1;
 
