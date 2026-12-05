@@ -34,7 +34,6 @@ const levelGrid = document.querySelector<HTMLDivElement>("#levels")!;
 const soundBtn = document.querySelector<HTMLButtonElement>("#sound")!;
 const winScreen = document.querySelector<HTMLElement>("#win")!;
 const winTitle = document.querySelector<HTMLHeadingElement>("#win-title")!;
-const winStars = document.querySelector<HTMLDivElement>("#win-stars")!;
 const winMoves = document.querySelector<HTMLElement>("#win-moves")!;
 const winTime = document.querySelector<HTMLElement>("#win-time")!;
 const winNote = document.querySelector<HTMLParagraphElement>("#win-note")!;
@@ -45,7 +44,7 @@ const replayBtn = document.querySelector<HTMLButtonElement>("#replay")!;
 const winMenuBtn = document.querySelector<HTMLButtonElement>("#win-menu")!;
 const winCloseBtn = document.querySelector<HTMLButtonElement>("#win-close")!;
 
-const ROT = 0.16, KEY = "dripdle", SHOWN = 30, GEN = 4;
+const ROT = 0.16, KEY = "dripdle", SHOWN = 30, GEN = 4, MAX_HINTS = 3;
 
 /** Which board is on screen. Each slot keeps one board in progress. */
 type Mode =
@@ -53,7 +52,6 @@ type Mode =
   | { slot: "daily" | "past"; id: string; date: string };
 
 interface Result {
-  stars: number;
   moves: number;
   secs: number;
   hints: number;
@@ -97,7 +95,7 @@ function load(): Save {
     s = {};
   }
   // A board in progress only fits the generator it was made with. Unlocks,
-  // stars and daily results stay.
+  // best results and daily results stay.
   if (s.gen !== GEN) s.cur = {};
   return { unlocked: 1, best: {}, days: {}, cur: {}, muted: false, ...s, gen: GEN };
 }
@@ -122,11 +120,6 @@ function boardFor(m: Mode) {
   if (m.slot === "level") return generate(seedFor(m.level), ...sizeFor(m.level));
   return decode(m.date === today?.date ? today : archive[m.date]!);
 }
-
-const starsFor = () => {
-  const n = moves <= par ? 3 : moves <= par + Math.ceil(par / 2) ? 2 : 1;
-  return hints ? Math.min(2, n) : n;
-};
 
 const angleOf = (i: number, t: number) => {
   const r = turning.get(i);
@@ -227,7 +220,7 @@ function undo() {
 
 // Fix the top-most solution pipe that is still turned wrong.
 function hint() {
-  if (won || solved) return;
+  if (won || solved || hints >= MAX_HINTS) return;
   const i = p.base.findIndex((m, j) => p.net[j] && !turning.has(j) && fixFor(m, turns[j]!) !== 0);
   if (i < 0) return;
   const k = fixFor(p.base[i]!, turns[i]!);
@@ -253,13 +246,13 @@ function solve() {
   hud();
 }
 
-const better = (a: Result, b?: Result) => !b || a.stars > b.stars || (a.stars === b.stars && a.moves < b.moves);
+const better = (a: Result, b?: Result) => !b || a.moves < b.moves;
 
 function win() {
   won = true;
   stopTimer();
   Sound.win();
-  const result: Result = { stars: solved ? 0 : starsFor(), moves, secs, hints };
+  const result: Result = { moves, secs, hints };
   let prev: Result | undefined;
   if (!solved && mode.slot === "level") {
     prev = save.best[mode.level];
@@ -273,7 +266,7 @@ function win() {
     if (mode.slot === "daily") Stats.report(mode.id, moves, par, hints);
   }
   persist();
-  setTimeout(() => showWin(result.stars, prev), 900);
+  setTimeout(() => showWin(prev), 900);
 }
 
 function startTimer() {
@@ -291,18 +284,6 @@ function stopTimer() {
 
 const fmt = (n: number) => `${(n / 60) | 0}:${String(n % 60).padStart(2, "0")}`;
 
-const SVG = "http://www.w3.org/2000/svg";
-function starIcon(on: boolean) {
-  const svg = document.createElementNS(SVG, "svg"), path = document.createElementNS(SVG, "path");
-  svg.setAttribute("class", on ? "star on" : "star");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("aria-hidden", "true");
-  path.setAttribute("d", "M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z");
-  svg.append(path);
-  return svg;
-}
-const stars = (n: number) => [1, 2, 3].map((k) => starIcon(k <= n));
-
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string) {
   const e = document.createElement(tag);
   if (text !== undefined) e.textContent = text;
@@ -319,7 +300,8 @@ function hud() {
   parText.textContent = String(par);
   timeText.textContent = fmt(secs);
   undoBtn.disabled = !hist.length || won || solved;
-  hintBtn.disabled = won || solved;
+  hintBtn.disabled = won || solved || hints >= MAX_HINTS;
+  hintBtn.textContent = `Hint (${MAX_HINTS - hints})`;
   solveBtn.disabled = won || solved;
   // Daily boards have no give-up button, the graph would mean nothing.
   solveBtn.hidden = daily;
@@ -344,9 +326,7 @@ function dayButton(date: string) {
   const b = el("button"), r = save.days[date];
   b.dataset.date = date;
   b.setAttribute("aria-label", `Board ${numberOf(date)}, ${label(date)}`);
-  const stars_ = el("span");
-  if (r) stars_.append(...stars(r.stars));
-  b.append(el("b", `#${numberOf(date)}`), stars_);
+  b.append(el("b", `#${numberOf(date)}`), el("small", r ? `${r.moves} moves` : ""));
   return b;
 }
 
@@ -359,8 +339,7 @@ function showTitle() {
   if (today) {
     const done = save.days[today.date], vault = today.vault;
     const tag = el("span");
-    if (done) tag.append(...stars(done.stars));
-    else tag.textContent = vault ? "Vault day" : save.cur.daily?.id === today.date ? "In progress" : "New";
+    tag.textContent = done ? `Solved in ${done.moves} moves` : vault ? "Vault day" : save.cur.daily?.id === today.date ? "In progress" : "New";
     dailyBtn.replaceChildren(el("b", `Daily #${numberOf(today.date)}, ${label(today.date)}`), tag);
     dailyBtn.classList.toggle("vault", vault);
     dailyBtn.disabled = false;
@@ -382,19 +361,17 @@ function showTitle() {
     b.dataset.level = String(n);
     b.disabled = locked;
     b.setAttribute("aria-label", `Level ${n}${locked ? ", locked" : ""}`);
-    const s = el("span");
-    if (best) s.append(...stars(best.stars));
-    b.append(el("b", String(n)), s);
+    b.append(el("b", String(n)), el("small", best ? `${best.moves} moves` : ""));
     return b;
   }));
   show(titleScreen);
 }
 
-function shareText(n: number) {
+function shareText() {
   if (mode.slot === "level") return "";
   const tag = p.vault ? " (vault day)" : "";
   const help = hints ? `, ${hints} ${hints === 1 ? "hint" : "hints"}` : "";
-  return `Dripdle #${numberOf(mode.date)}${tag}\n${"★".repeat(n)}${"☆".repeat(3 - n)} ${moves} moves, par ${par}, ${fmt(secs)}${help}\n${location.origin}`;
+  return `Dripdle #${numberOf(mode.date)}${tag}\n${moves} moves, par ${par}, ${fmt(secs)}${help}\n${location.origin}`;
 }
 
 function untilNext() {
@@ -403,27 +380,24 @@ function untilNext() {
   return `Next board in ${(mins / 60) | 0}h ${mins % 60}m.`;
 }
 
-function showWin(n: number, prev?: Result) {
+function showWin(prev?: Result) {
   winTitle.textContent = mode.slot === "level" ? `Level ${mode.level} cleared`
     : p.vault ? "Vault cleared" : `Daily #${numberOf(mode.date)} cleared`;
-  winStars.replaceChildren(...stars(n));
   winMoves.textContent = `${moves} (par ${par})`;
   winTime.textContent = fmt(secs);
-  winNote.textContent = solved ? "The Solve button finished this board, so it gets no stars."
-    : hints ? `You used ${hints} ${hints === 1 ? "hint" : "hints"}, so the most is two stars.`
-    : prev && n > prev.stars ? "New best."
+  winNote.textContent = solved ? "The Solve button finished this board."
     : mode.slot === "daily" ? `Streak: ${streak(liveDays(), mode.date)}. ${untilNext()}`
-    : n < 3 ? `Finish in ${par} moves or fewer for three stars.` : "";
+    : prev && moves < prev.moves ? `New best, ${prev.moves - moves} fewer moves than before.`
+    : moves === par ? "You matched par." : "";
   nextBtn.textContent = mode.slot === "level" ? "Next level" : `Play level ${save.unlocked}`;
   shareBtn.hidden = mode.slot === "level" || solved;
   shareBtn.textContent = "Copy result";
-  shareBtn.dataset.stars = String(n);
 
   chart.hidden = true;
   if (mode.slot !== "level") {
     const date = mode.date, mine = hints || solved ? null : moves - par;
     void Stats.load(date).then((s) => {
-      if (mode.slot !== "level" && mode.date === date) Stats.render(chart, s, mine);
+      if (mode.slot !== "level" && mode.date === date) Stats.render(chart, s, mine, par);
     });
   }
   show(winScreen);
@@ -495,7 +469,7 @@ replayBtn.onclick = () => go(() => start(mode, true));
 winMenuBtn.onclick = showTitle;
 shareBtn.onclick = async () => {
   try {
-    await navigator.clipboard.writeText(shareText(Number(shareBtn.dataset.stars)));
+    await navigator.clipboard.writeText(shareText());
     shareBtn.textContent = "Copied";
   } catch {
     shareBtn.textContent = "Copy failed";

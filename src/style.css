@@ -121,13 +121,8 @@ h2 { font: 600 20px/1.2 Cinzel, Georgia, serif; margin: 6px 0 0; }
 .levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; }
 .levels button { padding: 6px 2px; display: grid; justify-items: center; gap: 2px; min-height: 56px; }
 .levels b { font: 600 17px Cinzel, Georgia, serif; }
-.levels span { display: flex; height: 13px; }
-.levels .star { width: 13px; height: 13px; }
+.levels small { font-size: 11px; color: var(--dim); min-height: 1.2em; }
 
-.star { fill: #3a2340; }
-.star.on { fill: var(--gold); }
-.win-stars { display: flex; justify-content: center; gap: 6px; }
-.win-stars .star { width: 52px; height: 52px; }
 
 .result { display: flex; justify-content: center; gap: 36px; margin: 0; }
 .note { margin: 0; min-height: 1.5em; color: var(--dim); font-size: 15px; }
@@ -160,17 +155,18 @@ details p { margin: 8px 0 0; color: var(--dim); font-size: 15px; }
   background: linear-gradient(90deg, #12324a, #1d1a3a);
 }
 .daily span { display: flex; align-items: center; gap: 2px; font-weight: 400; font-size: 14px; color: var(--hi); white-space: nowrap; }
-.daily .star { width: 18px; height: 18px; }
 .daily.vault { border-color: var(--gold); background: linear-gradient(90deg, #3a2a10, #2a1226); }
 .daily.vault span { color: var(--gold); }
 .streak { margin: -6px 0 0; font-size: 14px; color: var(--dim); }
 .daily:disabled { opacity: 0.6; }
 
-.chart { display: grid; gap: 4px; text-align: left; }
-.chart[hidden] { display: none; }
-.chart-head { margin: 0 0 4px; font-size: 14px; color: var(--dim); text-align: center; }
-.bar { display: grid; grid-template-columns: 84px 1fr 40px; align-items: center; gap: 8px; font-size: 13px; color: var(--dim); }
-.bar b { height: 16px; border-radius: 3px; background: var(--iron); }
-.bar span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
-.bar.you { color: var(--ink); font-weight: 600; }
-.bar.you b { background: var(--water); }
+.chart { display: grid; gap: 4px; }
+.chart-head, .chart-axis, .chart-foot { margin: 0; font-size: 13px; color: var(--dim); text-align: center; }
+.chart-foot { font-size: 14px; color: var(--ink); margin-top: 4px; }
+.hist { display: grid; gap: 3px; height: 120px; align-items: end; border-bottom: 1px solid var(--edge); padding-bottom: 0; }
+.col { display: grid; grid-template-rows: 1fr auto; height: 100%; align-items: end; }
+.col b { display: block; border-radius: 3px 3px 0 0; background: var(--iron); }
+.col span { height: 0; overflow: visible; font-size: 11px; color: var(--dim); text-align: center; transform: translateY(4px); white-space: nowrap; }
+.col.you b { background: var(--water); }
+.col.you span { color: var(--hi); font-weight: 600; }
+.chart-axis { margin-top: 14px; font-size: 11px; }
