@@ -95,7 +95,6 @@ canvas { display: block; cursor: pointer; touch-action: manipulation; border-rad
   overflow-y: auto;
   z-index: 10;
 }
-.screen[hidden] { display: none; }
 
 .card {
   width: min(560px, 100%);
@@ -123,7 +122,6 @@ h2 { font: 600 20px/1.2 Cinzel, Georgia, serif; margin: 6px 0 0; }
 .levels b { font: 600 17px Cinzel, Georgia, serif; }
 .levels small { font-size: 11px; color: var(--dim); min-height: 1.2em; }
 
-
 .result { display: flex; justify-content: center; gap: 36px; margin: 0; }
 .note { margin: 0; min-height: 1.5em; color: var(--dim); font-size: 15px; }
 
@@ -142,31 +140,38 @@ details p { margin: 8px 0 0; color: var(--dim); font-size: 15px; }
   .screen { backdrop-filter: none; }
 }
 
+.tiers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .daily {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  min-height: 60px;
-  padding: 10px 16px;
+  display: grid;
+  gap: 2px;
+  min-height: 72px;
+  padding: 10px 14px;
   font-size: 17px;
   text-align: left;
   border-color: var(--water);
   background: linear-gradient(90deg, #12324a, #1d1a3a);
 }
-.daily span { display: flex; align-items: center; gap: 2px; font-weight: 400; font-size: 14px; color: var(--hi); white-space: nowrap; }
-.daily.vault { border-color: var(--gold); background: linear-gradient(90deg, #3a2a10, #2a1226); }
+.daily span { font-weight: 400; font-size: 14px; color: var(--hi); }
+.daily small { font-size: 12px; color: var(--dim); min-height: 1.2em; }
+.vault { border-color: var(--gold); }
+.daily.vault { background: linear-gradient(90deg, #3a2a10, #2a1226); }
 .daily.vault span { color: var(--gold); }
-.streak { margin: -6px 0 0; font-size: 14px; color: var(--dim); }
-.daily:disabled { opacity: 0.6; }
+
+.past { display: grid; gap: 6px; }
+.past-day { display: grid; grid-template-columns: 1fr repeat(4, 64px); gap: 6px; align-items: center; }
+.past-day > span { font-size: 14px; color: var(--dim); }
+.past-day button { padding: 6px 2px; display: grid; justify-items: center; gap: 2px; min-height: 48px; }
+.past-day b { font-size: 13px; font-weight: 600; }
+.past-day small { font-size: 11px; color: var(--dim); min-height: 1.2em; }
 
 .chart { display: grid; gap: 4px; }
-.chart-head, .chart-axis, .chart-foot { margin: 0; font-size: 13px; color: var(--dim); text-align: center; }
+.chart-head, .chart-axis, .chart-foot { margin: 0; color: var(--dim); text-align: center; }
+.chart-head { font-size: 13px; }
+.chart-axis { margin-top: 14px; font-size: 11px; }
 .chart-foot { font-size: 14px; color: var(--ink); margin-top: 4px; }
-.hist { display: grid; gap: 3px; height: 120px; align-items: end; border-bottom: 1px solid var(--edge); padding-bottom: 0; }
+.hist { display: grid; gap: 3px; height: 120px; align-items: end; border-bottom: 1px solid var(--edge); }
 .col { display: grid; grid-template-rows: 1fr auto; height: 100%; align-items: end; }
 .col b { display: block; border-radius: 3px 3px 0 0; background: var(--iron); }
 .col span { height: 0; overflow: visible; font-size: 11px; color: var(--dim); text-align: center; transform: translateY(4px); white-space: nowrap; }
 .col.you b { background: var(--water); }
 .col.you span { color: var(--hi); font-weight: 600; }
-.chart-axis { margin-top: 14px; font-size: 11px; }

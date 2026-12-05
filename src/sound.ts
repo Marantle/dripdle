@@ -51,9 +51,13 @@ export function clank() {
   tone(ctx, "triangle", 900, 600, t, 0.05, 0.05);
 }
 
+let lastFlow = false, lastLeaks = 0;
+
 // Called every frame while the board animates.
 export function water(flowing: boolean, leaks: number) {
-  if (!ctx) return;
+  if (!ctx || (flowing === lastFlow && leaks === lastLeaks)) return;
+  lastFlow = flowing;
+  lastLeaks = leaks;
   const t = ctx.currentTime;
   flowGain.gain.setTargetAtTime(flowing ? 0.22 : 0, t, 0.08);
   sprayGain.gain.setTargetAtTime(Math.min(0.06, leaks * 0.015), t, 0.12);

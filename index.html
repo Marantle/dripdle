@@ -33,11 +33,11 @@
   <section class="screen" id="title" hidden>
     <div class="card">
       <h1>Dripdle</h1>
-      <p class="lede">Turn the pipes. Get the water from the tank to the drain, and do not let a drop leak.</p>
-      <button class="daily" id="daily">Daily puzzle</button>
-      <p class="streak" id="streak"></p>
-      <h2 id="past-head">Past boards</h2>
-      <div class="levels" id="past"></div>
+      <p class="lede">Turn the pipes. Get the water from the tank to the drain, and don't let a drop leak.</p>
+      <h2 id="today-head">Daily</h2>
+      <div class="tiers" id="tiers"></div>
+      <h2 id="past-head">Past days</h2>
+      <div class="past" id="past"></div>
       <h2>Practice</h2>
       <button class="big" id="play">Play</button>
       <div class="levels" id="levels"></div>
@@ -45,8 +45,9 @@
         <summary>How to play</summary>
         <p>Click a pipe to turn it clockwise. Right-click turns it back. On a keyboard, use the arrow keys and Enter.</p>
         <p>The water flows from the tank at the top. It must reach the drain at the bottom, and every open end on the wet path must join another pipe. Water sprays out of an open end.</p>
-        <p>A T-piece on the path has a third end, so the path must split and join again to close it. You do not need every pipe.</p>
-        <p>Every player gets the same daily board, and it has one solution. A new one comes every day at 01:00 UTC. About one day in fourteen is a vault day, with a dense board full of loops.</p>
+        <p>A T-piece on the path has a third end, so the path must split and join again to close it. You don't need every pipe.</p>
+        <p>Each day has four boards: easy, medium, hard and full. On the full board every pipe must carry water, so nothing can stay dry. Empty squares stay empty.</p>
+        <p>Every player gets the same boards, and each has one solution. New ones come every day at 01:00 UTC. About one day in fourteen has a vault as its hard board, dense and full of loops. Each board has its own streak.</p>
         <p>Par is the fewest turns that solve the board. You get three hints per board. A hint turns one pipe of the solution into place, but then your result stays out of the daily graph.</p>
       </details>
       <button class="quiet" id="sound" aria-pressed="true">Sound on</button>

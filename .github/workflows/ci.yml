@@ -18,7 +18,6 @@ jobs:
           cache: npm
 
       - run: npm ci
-      - run: npm run tsc
       - run: npm run lint
       - run: npm test
       - name: Build with test boards

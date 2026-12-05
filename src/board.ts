@@ -20,7 +20,6 @@ export interface View {
   scale: number;
   VW: number;
   VH: number;
-  p: Puzzle | null;
 }
 
 export interface Frame {
@@ -36,17 +35,15 @@ export interface Frame {
 
 export const create = (canvas: HTMLCanvasElement): View => ({
   canvas, ctx: canvas.getContext("2d")!, cache: document.createElement("canvas"),
-  dirty: true, scale: 1, VW: 1, VH: 1, p: null,
+  dirty: true, scale: 1, VW: 1, VH: 1,
 });
 
 export function layout(b: View, p: Puzzle) {
-  b.p = p;
   b.VW = p.w * 100 + PAD * 2;
   b.VH = TOP + p.h * 100 + BOT;
   fit(b);
 }
 
-// Fit the board inside its stage at the largest size that keeps its shape.
 export function fit(b: View) {
   const stage = b.canvas.parentElement!;
   const w = Math.max(1, Math.min(stage.clientWidth, (stage.clientHeight * b.VW) / b.VH));
@@ -61,8 +58,8 @@ export function fit(b: View) {
 
 const center = (p: Puzzle, i: number): [number, number] => [PAD + (i % p.w) * 100 + 50, TOP + ((i / p.w) | 0) * 100 + 50];
 
-export function pick(b: View, px: number, py: number) {
-  const r = b.canvas.getBoundingClientRect(), p = b.p!;
+export function pick(b: View, p: Puzzle, px: number, py: number) {
+  const r = b.canvas.getBoundingClientRect();
   const x = Math.floor((((px - r.left) / r.width) * b.VW - PAD) / 100);
   const y = Math.floor((((py - r.top) / r.height) * b.VH - TOP) / 100);
   return x >= 0 && x < p.w && y >= 0 && y < p.h ? y * p.w + x : -1;
@@ -84,8 +81,9 @@ function dot(ctx: CanvasRenderingContext2D, r: number) {
   ctx.fill();
 }
 
+// A dead end gets the same big hub as a T-piece, so it reads as a cap.
 function pipe(ctx: CanvasRenderingContext2D, m: number, x: number, y: number, a: number) {
-  const tee = bits(m) > 2;
+  const tee = bits(m) !== 2;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(a);
@@ -187,7 +185,7 @@ export function draw(b: View, v: Frame) {
     c.setTransform(scale, 0, 0, scale, 0, 0);
     fixtures(c, p);
     p.base.forEach((m, i) => {
-      if (v.turning.has(i)) return;
+      if (!m || v.turning.has(i)) return;
       const [x, y] = center(p, i);
       pipe(c, m, x, y, (turns[i]! * Math.PI) / 2);
     });
@@ -234,7 +232,7 @@ export function draw(b: View, v: Frame) {
       wet.lineTo(x + vx * e, y + vy * e);
     }
     if (armFill(st, i, st.entry[i]!, now) >= 1) {
-      const r = bits(m) > 2 ? 7 : 4.5;
+      const r = bits(m) !== 2 ? 7 : 4.5;
       dots.moveTo(x + r, y);
       dots.arc(x, y, r, 0, Math.PI * 2);
     }

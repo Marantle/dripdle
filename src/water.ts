@@ -1,7 +1,7 @@
 // Water timing. Each wet cell keeps the time the water reached it, so the
 // water front moves from the tank one pipe at a time, and pipes that were
 // already full stay full when the board changes somewhere else.
-import { DIRS, N, S, opp, rotN, type Puzzle } from "./puzzle.ts";
+import { DIRS, LEAK, N, VENT, ends, opp, rotN, type Puzzle } from "./puzzle.ts";
 
 export const CELL = 0.16; // seconds for water to cross one pipe
 const DRAIN = 0.35;
@@ -33,6 +33,8 @@ export interface Water {
   leaks: Leak[];
   ventAt: number;
   fillEnd: number;
+  /** Pipes of a full board that the water does not reach. */
+  dry: number;
   drops: Drop[];
 }
 
@@ -43,12 +45,13 @@ export const create = (n: number): Water => ({
   leaks: [],
   ventAt: Infinity,
   fillEnd: 0,
+  dry: 0,
   drops: [],
 });
 
 // Cells in `blocked` are mid-turn and hold no water.
 export function update(st: Water, p: Puzzle, turns: number[], now: number, blocked: { has(i: number): boolean }) {
-  const { w, h, s, t } = p, n = w * h, vent = (h - 1) * w + t, old = st.arrive;
+  const { w, h, s } = p, n = w * h, old = st.arrive;
   const mask = (i: number) => (blocked.has(i) ? 0 : rotN(p.base[i]!, turns[i]!));
   const arrive = new Float64Array(n).fill(NaN), entry = new Uint8Array(n), fixed = new Uint8Array(n);
 
@@ -56,7 +59,7 @@ export function update(st: Water, p: Puzzle, turns: number[], now: number, block
     arrive[s] = isNaN(old[s]!) ? now : old[s]!;
     entry[s] = N;
   }
-  // Dijkstra over arrival time. The grid is tiny, a linear scan is fine.
+  // Dijkstra over arrival time. The grid is tiny, so a linear scan is fine.
   for (;;) {
     let c = -1;
     for (let i = 0; i < n; i++) {
@@ -85,21 +88,15 @@ export function update(st: Water, p: Puzzle, turns: number[], now: number, block
       continue;
     }
     st.drainAt[c] = NaN;
-    const y = (c / w) | 0, x = c % w, mk = mask(c), at = arrive[c]! + CELL;
+    const at = arrive[c]! + CELL;
     fillEnd = Math.max(fillEnd, at);
-    for (const [d, dy, dx] of DIRS) {
-      if (!(mk & d) || (c === s && d === N)) continue;
-      if (c === vent && d === S) {
-        ventAt = at;
-        continue;
-      }
-      const ny = y + dy, nx = x + dx;
-      if (ny < 0 || ny >= h || nx < 0 || nx >= w || !(mask(ny * w + nx) & opp(d))) {
-        leaks.push({ c, d, at, acc: 0 });
-      }
-    }
+    ends(p, mask, c, (d, to) => {
+      if (to === VENT) ventAt = at;
+      else if (to === LEAK) leaks.push({ c, d, at, acc: 0 });
+    });
   }
-  Object.assign(st, { arrive, entry, leaks, ventAt, fillEnd });
+  const dry = p.kind === "full" ? p.net.filter((on, i) => on && isNaN(arrive[i]!)).length : 0;
+  Object.assign(st, { arrive, entry, leaks, ventAt, fillEnd, dry });
 }
 
 // 0..1 fill of one arm. The entry arm fills from the edge in, the others

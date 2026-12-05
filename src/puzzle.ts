@@ -15,8 +15,11 @@ export interface Puzzle {
   net: boolean[];
   /** Quarter turns each piece starts at. */
   start: number[];
-  mega: boolean;
-  vault: boolean;
+  /**
+   * Mega boards are packed with loops, vault boards are the densest daily
+   * ones. On a full board every pipe is part of the solution and must be wet.
+   */
+  kind: "" | "mega" | "vault" | "full";
 }
 
 export const opp = (d: number) => (d < 4 ? d << 2 : d >> 2);
@@ -40,7 +43,7 @@ const rngOf = (a: number) => () => {
 // then detours through empty cells that turn two path cells into T-pieces.
 // Decoys fill the rest, then every piece gets a random turn.
 // `dense` packs the board with loops, for the rare vault days.
-export function generate(seed: number, w: number, h: number, dense = false): Puzzle {
+function tools(seed: number, w: number, h: number) {
   const r = rngOf(seed);
   const ri = (n: number) => Math.floor(r() * n);
   const shuffle = <T>(a: T[]) => {
@@ -55,6 +58,12 @@ export function generate(seed: number, w: number, h: number, dense = false): Puz
     return DIRS.filter(([, dy, dx]) => y + dy >= 0 && y + dy < h && x + dx >= 0 && x + dx < w)
       .map(([, dy, dx]) => c + dy * w + dx);
   };
+  const dirTo = (a: number, b: number) => (b === a + 1 ? E : b === a - 1 ? W : b > a ? S : N);
+  return { r, ri, shuffle, nbrs, dirTo };
+}
+
+export function generate(seed: number, w: number, h: number, dense = false): Puzzle {
+  const { r, ri, shuffle, nbrs, dirTo } = tools(seed, w, h);
 
   for (let tries = 0; ; tries++) {
     const s = ri(w), t = ri(w), end = (h - 1) * w + t;
@@ -71,7 +80,6 @@ export function generate(seed: number, w: number, h: number, dense = false): Puz
     }
     if (path.length < h + 2 || path.length > w * h * 0.45) continue;
 
-    const dirTo = (a: number, b: number) => (b === a + 1 ? E : b === a - 1 ? W : b > a ? S : N);
     const link = (a: number, b: number) => {
       const d = dirTo(a, b);
       m[a]! |= d;
@@ -135,48 +143,97 @@ export function generate(seed: number, w: number, h: number, dense = false): Puz
     const kinds = [5, 5, 3, 3, 3, 7, 7];
     const base = m.map((v) => v || rotN(kinds[ri(kinds.length)]!, ri(4)));
     const start = base.map(() => ri(4));
-    const p: Puzzle = { w, h, s, t, base, net: m.map((v) => v > 0), start, mega, vault: dense };
-    // A board that starts solved would be no puzzle at all.
-    if (flow(p, start).solved) start[s]!++;
+    const kind = dense ? "vault" : mega ? "mega" : "";
+    const p: Puzzle = { w, h, s, t, base, net: m.map((v) => v > 0), start, kind };
+    // Never start a board solved.
+    if (flow(p, start).solved) continue;
     return p;
   }
 }
 
-export function flow(p: Puzzle, turns: number[]) {
-  const { w, h, s, t } = p, wet = new Uint8Array(w * h), vent = (h - 1) * w + t;
-  const mask = (i: number) => rotN(p.base[i]!, turns[i]!);
-  let leaks = 0, reach = false;
-  if (!(mask(s) & N)) return { wet, leaks, reach, solved: false };
-  const q = [s];
-  wet[s] = 1;
-  while (q.length) {
-    const c = q.pop()!, y = (c / w) | 0, x = c % w, mk = mask(c);
-    for (const [d, dy, dx] of DIRS) {
-      if (!(mk & d) || (c === s && d === N)) continue;
-      if (c === vent && d === S) {
-        reach = true;
-        continue;
-      }
-      const ny = y + dy, nx = x + dx;
-      if (ny < 0 || ny >= h || nx < 0 || nx >= w || !(mask(ny * w + nx) & opp(d))) {
-        leaks++;
-        continue;
-      }
-      const n = ny * w + nx;
-      if (!wet[n]) {
-        wet[n] = 1;
-        q.push(n);
-      }
+// A full board grows one random tree of pipes out from the tank until it
+// covers most of the grid and takes in the drain cell. The rest stays empty.
+// Its leaves are dead-end caps, and a few extra links close small loops.
+export function generateFull(seed: number, w: number, h: number): Puzzle {
+  const { r, ri, nbrs, dirTo } = tools(seed, w, h);
+  for (;;) {
+    const s = ri(w), t = ri(w), vent = (h - 1) * w + t;
+    const m: number[] = new Array(w * h).fill(0);
+    const link = (a: number, b: number) => {
+      m[a]! |= dirTo(a, b);
+      m[b]! |= opp(dirTo(a, b));
+    };
+    const inside = new Uint8Array(w * h), edges = nbrs(s).map((b) => [s, b] as const);
+    inside[s] = 1;
+    for (let size = 1, want = Math.round(w * h * (0.75 + r() * 0.1)); size < want && edges.length;) {
+      const [a, b] = edges.splice(ri(edges.length), 1)[0]!;
+      if (inside[b]) continue;
+      link(a, b);
+      inside[b] = 1;
+      size++;
+      for (const n of nbrs(b)) if (!inside[n]) edges.push([b, n]);
     }
+    if (!inside[vent]) continue;
+    for (let k = ri(3); k > 0; k--) {
+      const a = ri(w * h), b = nbrs(a)[0]!;
+      if (inside[a] && inside[b] && !(m[a]! & dirTo(a, b))) link(a, b);
+    }
+    m[s]! |= N;
+    m[vent]! |= S;
+    const start = m.map((v) => (v ? ri(4) : 0));
+    const p: Puzzle = { w, h, s, t, base: m, net: m.map((v) => v > 0), start, kind: "full" };
+    if (flow(p, start).solved) continue;
+    return p;
   }
-  return { wet, leaks, reach, solved: reach && !leaks };
 }
 
-// Counts solutions up to `limit`. Only piece types matter here, not their
-// current turns. Cells go in row order, and each one must agree with the
+export const LEAK = -1, VENT = -2;
+
+/**
+ * Calls `out` for each open end of cell c with where it leads: the cell it
+ * joins, LEAK, or VENT for the drain. The tank's own top end is skipped.
+ */
+export function ends(p: Puzzle, mask: (i: number) => number, c: number, out: (d: number, to: number) => void) {
+  const { w, h, s, t } = p, y = (c / w) | 0, x = c % w, mk = mask(c);
+  for (const [d, dy, dx] of DIRS) {
+    if (!(mk & d) || (c === s && d === N)) continue;
+    if (c === (h - 1) * w + t && d === S) {
+      out(d, VENT);
+      continue;
+    }
+    const ny = y + dy, nx = x + dx;
+    const joined = ny >= 0 && ny < h && nx >= 0 && nx < w && mask(ny * w + nx) & opp(d);
+    out(d, joined ? ny * w + nx : LEAK);
+  }
+}
+
+export function flow(p: Puzzle, turns: number[]) {
+  const wet = new Uint8Array(p.w * p.h);
+  const mask = (i: number) => rotN(p.base[i]!, turns[i]!);
+  let leaks = 0, reach = false;
+  if (!(mask(p.s) & N)) return { wet, leaks, reach, solved: false };
+  const q = [p.s];
+  wet[p.s] = 1;
+  while (q.length) {
+    ends(p, mask, q.pop()!, (_, to) => {
+      if (to === VENT) reach = true;
+      else if (to === LEAK) leaks++;
+      else if (!wet[to]) {
+        wet[to] = 1;
+        q.push(to);
+      }
+    });
+  }
+  const dry = p.kind === "full" ? p.net.filter((on, i) => on && !wet[i]).length : 0;
+  return { wet, leaks, reach, dry, solved: reach && !leaks && !dry };
+}
+
+// Counts solutions up to `limit`. Only piece types matter here. Current turns
+// are ignored. Cells go in row order, and each one must agree with the
 // cells above and to the left, so most branches die early.
+// On a full board every piece is on, and every piece must be reached.
 export function countSolutions(p: Puzzle, limit = 2) {
-  const { w, h, s, t } = p, n = w * h, vent = (h - 1) * w + t;
+  const { w, h, s, t } = p, n = w * h, vent = (h - 1) * w + t, full = p.kind === "full";
   const on = new Uint8Array(n), mk = new Uint8Array(n);
   const turnsOf = p.base.map((m) => [...new Set([0, 1, 2, 3].map((k) => rotN(m, k)))]);
   const open = (i: number, d: number) => on[i]! && mk[i]! & d;
@@ -204,7 +261,7 @@ export function countSolutions(p: Puzzle, limit = 2) {
         q.push(k);
       }
     }
-    return seen[vent] === 1;
+    return seen[vent] === 1 && (!full || p.net.every((v, i) => !v || seen[i]));
   };
   let found = 0;
   const go = (i: number) => {
@@ -214,7 +271,8 @@ export function countSolutions(p: Puzzle, limit = 2) {
       return;
     }
     on[i] = 0;
-    if (fits(i)) go(i + 1);
+    if ((!full || !p.base[i]) && fits(i)) go(i + 1);
+    if (full && !p.base[i]) return;
     on[i] = 1;
     for (const m of turnsOf[i]!) {
       mk[i] = m;
@@ -233,13 +291,27 @@ export const fixFor = (m: number, t: number) => [0, 1, -1, 2].find((k) => rotN(m
 export const parOf = (p: Puzzle, turns: number[]) =>
   p.base.reduce((n, m, i) => (p.net[i] ? n + Math.abs(fixFor(m, turns[i]!)) : n), 0);
 
+// Board size and par range for each daily tier, easy to full.
+const TIER_SHAPES = [
+  { w: 5, h: 6, par: [9, 11] },
+  { w: 6, h: 7, par: [18, 22] },
+  { w: 7, h: 8, par: [28, 32] },
+  { w: 6, h: 7, par: [25, 35] },
+];
+
 /**
- * A daily board: one solution only, and a vault board must cover most of the
- * grid. The schedule script calls this, never the browser.
+ * A daily board for tier 0 to 3: one solution only, par inside the tier's
+ * range, and a vault board must cover most of the grid. The schedule script
+ * calls this, never the browser.
  */
-export function makeDaily(seed: number, vault: boolean): Puzzle {
+export function makeDaily(seed: number, tier: number, vault = false): Puzzle {
+  const { w, h, par } = TIER_SHAPES[tier]!;
+  const [lo, hi] = vault ? [30, 40] : par;
   for (let j = 0; ; j++) {
-    const p = vault ? generate(seed * 31 + j, 7, 9, true) : generate(seed * 31 + j, 7, 8);
+    const k = seed * 31 + j;
+    const p = tier === 3 ? generateFull(k, w, h) : vault ? generate(k, 7, 9, true) : generate(k, w, h);
+    const n = parOf(p, p.start);
+    if (n < lo! || n > hi!) continue;
     if (vault) {
       const cover = p.net.filter(Boolean).length / p.base.length;
       if (cover < 0.7 || cover > 0.85) continue;
